@@ -20,7 +20,6 @@ try:
         
         # 3. Load the model
         model = load_model(MODEL_PATH)
-        model._make_predict_function() # CRITICAL for Flask
         
         print('✅ Model loaded successfully.')
     else:
