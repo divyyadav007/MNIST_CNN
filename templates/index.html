@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Digit Recognizer | Draw Digit</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Variables and Global Reset */
+        :root {
+            --color-dark: #1e1e2f;
+            --color-medium: #27293d;
+            --color-text: #e0e0e0;
+            --color-primary: #6c5ce7; /* Purple/Violet Accent */
+            --color-success: #2ecc71;
+            --color-error: #e74c3c;
+            --shadow-subtle: 0 4px 12px rgba(0, 0, 0, 0.4);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+            background-color: var(--color-dark);
+            color: var(--color-text);
+            min-height: 100vh;
+        }
+
+        .container {
+            background: var(--color-medium);
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: var(--shadow-subtle);
+            max-width: 550px;
+            width: 100%;
+            transition: all 0.3s ease;
+            text-align: center; /* Center content within container */
+        }
+
+        h1 {
+            color: var(--color-text);
+            font-size: 2em;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        p {
+            color: #b0b0b0;
+            margin-bottom: 25px;
+            font-size: 0.95em;
+        }
+
+        /* Canvas for drawing */
+        #draw-canvas {
+            border: 2px solid var(--color-primary);
+            background-color: #ffffff; /* White background for drawing */
+            cursor: crosshair;
+            margin: 20px auto; /* Center the canvas */
+            display: block;
+            touch-action: none; /* Prevent scrolling on touch devices while drawing */
+        }
+
+        /* Buttons */
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        button {
+            background-color: var(--color-primary);
+            color: white;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: 600;
+            transition: background-color 0.3s, transform 0.1s, opacity 0.3s;
+        }
+
+        button:hover {
+            background-color: #897cf5;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        button:disabled {
+            background-color: #4a4d64;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        /* Result and Message Boxes */
+        #result {
+            display: none;
+            margin-top: 20px;
+            padding: 20px;
+            border: 2px solid var(--color-success);
+            border-radius: 8px;
+            background-color: #1a332d; /* Darker green background */
+            font-size: 1.3em;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        #error {
+            display: none;
+            margin-top: 20px;
+            padding: 15px;
+            border: 2px solid var(--color-error);
+            border-radius: 8px;
+            background-color: #3e2626; /* Darker red background */
+            color: var(--color-error);
+            font-size: 0.9em;
+            text-align: center;
+        }
+
+        #prediction-text {
+            color: #fff;
+            font-size: 2.5em; /* Make the digit stand out */
+            display: block;
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>✍️ Draw a Digit to Predict</h1>
+        <p>Use your mouse or finger to draw a single digit (0-9) in the box below. Then click "Predict Digit".</p>
+
+        <canvas id="draw-canvas" width="280" height="280"></canvas>
+        
+        <div class="controls">
+            <button id="clear-button">Clear</button>
+            <button id="predict-button">Predict Digit</button>
+        </div>
+
+        <div id="result">
+            Predicted Digit: 
+            <strong id="prediction-text">--</strong> 
+            Confidence: <span id="confidence-text">--</span>
+        </div>
+        <div id="error"></div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('draw-canvas');
+        const context = canvas.getContext('2d');
+        const clearButton = document.getElementById('clear-button');
+        const predictButton = document.getElementById('predict-button');
+        const resultDiv = document.getElementById('result');
+        const errorDiv = document.getElementById('error');
+
+        let isDrawing = false;
+        let lastX = 0;
+        let lastY = 0;
+
+        // --- Canvas Setup ---
+        context.lineWidth = 20; /* Thicker pen for digits */
+        context.lineCap = 'round';
+        context.strokeStyle = '#000000'; /* Black ink on white background */
+        context.fillStyle = '#ffffff'; /* Background color */
+        context.fillRect(0, 0, canvas.width, canvas.height); // Fill with white
+
+        // --- Drawing Functions ---
+        function draw(e) {
+            if (!isDrawing) return;
+            context.beginPath();
+            context.moveTo(lastX, lastY);
+            // Get current mouse/touch position relative to canvas
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.clientX || e.touches[0].clientX;
+            const clientY = e.clientY || e.touches[0].clientY;
+            lastX = clientX - rect.left;
+            lastY = clientY - rect.top;
+            context.lineTo(lastX, lastY);
+            context.stroke();
+        }
+
+        function startDrawing(e) {
+            isDrawing = true;
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.clientX || e.touches[0].clientX;
+            const clientY = e.clientY || e.touches[0].clientY;
+            lastX = clientX - rect.left;
+            lastY = clientY - rect.top;
+        }
+
+        function stopDrawing() {
+            isDrawing = false;
+        }
+
+        // --- Event Listeners for Drawing ---
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('mouseup', stopDrawing);
+        canvas.addEventListener('mouseout', stopDrawing); /* Stop drawing if mouse leaves canvas */
+
+        // For touch devices
+        canvas.addEventListener('touchstart', startDrawing);
+        canvas.addEventListener('touchmove', draw);
+        canvas.addEventListener('touchend', stopDrawing);
+        canvas.addEventListener('touchcancel', stopDrawing);
+
+        // --- Clear Button ---
+        clearButton.addEventListener('click', () => {
+            context.fillRect(0, 0, canvas.width, canvas.height); // Clear to white
+            resultDiv.style.display = 'none';
+            errorDiv.style.display = 'none';
+            errorDiv.textContent = '';
+        });
+
+        // --- Predict Button ---
+        predictButton.addEventListener('click', () => {
+            resultDiv.style.display = 'none';
+            errorDiv.style.display = 'none';
+            errorDiv.textContent = '';
+            
+            // Check if canvas is empty (mostly white)
+            const imageData = context.getImageData(0, 0, canvas.width, canvas.height).data;
+            let isEmpty = true;
+            for (let i = 0; i < imageData.length; i += 4) { // Check only red channel (all channels are same for grayscale)
+                if (imageData[i] < 250) { // If any pixel is significantly darker than white
+                    isEmpty = false;
+                    break;
+                }
+            }
+            if (isEmpty) {
+                errorDiv.textContent = 'Please draw a digit first.';
+                errorDiv.style.display = 'block';
+                return;
+            }
+
+            // Convert canvas content to a Blob (image file data)
+            canvas.toBlob(sendForPrediction, 'image/png'); // Use PNG for better quality if needed
+        });
+
+        // --- Send Blob to Flask Backend ---
+        function sendForPrediction(blob) {
+            const formData = new FormData();
+            formData.append('file', blob, 'drawn_digit.png'); 
+
+            predictButton.disabled = true; 
+            predictButton.textContent = 'Predicting...';
+
+            fetch('/predict', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                predictButton.disabled = false;
+                predictButton.textContent = 'Predict Digit';
+
+                if (data.error) {
+                    errorDiv.textContent = 'Prediction Error: ' + data.error;
+                    errorDiv.style.display = 'block';
+                } else {
+                    document.getElementById('prediction-text').textContent = data.prediction;
+                    document.getElementById('confidence-text').textContent = data.confidence;
+                    resultDiv.style.display = 'block';
+                }
+            })
+            .catch(error => {
+                predictButton.disabled = false;
+                predictButton.textContent = 'Predict Digit';
+                console.error('Fetch error:', error);
+                errorDiv.textContent = 'Network or Server Error. Please check the backend server.';
+                errorDiv.style.display = 'block';
+            });
+        }
+    </script>
+</body>
+</html>
